@@ -18,8 +18,8 @@ function Router() {
     <Switch>
       <Route path={"/"} component={Home} />
       <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
-      <Route component={NotFound} />
+      {/* Home owns the application route controller for /app/* screens. */}
+      <Route component={Home} />
     </Switch>
   );
 }

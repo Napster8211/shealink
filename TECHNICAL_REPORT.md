@@ -70,6 +70,10 @@ The repository was adjusted after a Windows setup log showed that `pnpm` was una
 
 This delivery focuses on the core workflow and tested demo reliability. Live role onboarding, real server-backed marketplace/enquiry persistence, row-level security enforcement, real multimedia transfer, background sync APIs, external reviewer permissions and live integrations remain production steps rather than being represented as complete. The README documents these boundaries so the project can be evaluated honestly.
 
+## Latest QA fixes
+
+The application route switch now sends `/app/*` paths through the Home route controller, so direct dashboard, marketplace, passport and offline URLs render the application instead of the not-found screen. The landing hero now uses a generated shea-nut and creamy shea-butter product image rather than unrelated grass imagery. Direct HTTP checks returned 200 for `/app/dashboard`, `/app/marketplace`, `/app/passport/SL-2026-041` and `/app/offline`, and visual screenshots confirmed the repaired pages render.
+
 ## Key files
 
 `client/src/pages/Home.tsx` contains the feature-complete demo interface. `client/src/index.css` contains the visual system and responsive layouts. `drizzle/schema.ts` and `drizzle/*.sql` contain the relational schema and migrations. `client/public/manifest.webmanifest`, `client/public/sw.js` and `client/public/manus-routes.json` provide the PWA shell. `README.md`, `.env.example`, `plan.md` and `TODO.md` document the project and next integration work.
