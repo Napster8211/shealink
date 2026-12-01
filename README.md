@@ -15,6 +15,28 @@ pnpm dev
 
 Open `http://localhost:3000`. The application server exposes `GET /api/health`. The database schema is defined in `drizzle/schema.ts`; when a managed `DATABASE_URL` is available, run `pnpm db:push` to generate/apply migrations. The browser demo works without a database and stores demo records in localStorage so the pitch journey is reliable.
 
+### Windows PowerShell
+
+If PowerShell says `pnpm` is not recognized, enable the Node package manager shim once and reopen PowerShell:
+
+```powershell
+corepack enable
+corepack prepare pnpm@10.18.0 --activate
+pnpm install
+pnpm check
+pnpm test
+pnpm dev
+```
+
+The repository also supports npm. The JSX-location debug plugin was removed because its old Vite peer range conflicted with Vite 7, and the scripts now use `cross-env` so `NODE_ENV` works on Windows:
+
+```powershell
+npm install
+npm run check
+npm test
+npm run dev
+```
+
 ## Demonstration journey
 
 Open the landing page and choose **Open demo** as a supplier. From the dashboard, create a batch, move through the four-step record/evidence workflow, save online or queue it in offline simulation, then open its passport. Switch to **Marketplace** to browse published demonstration batches, inspect a passport, and use the enquiry action. The **Enquiries** view shows a demo conversation. **Offline centre** demonstrates Pending Sync and Sync now. **AI assistant** is intentionally labelled demo mode.

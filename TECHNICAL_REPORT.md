@@ -48,6 +48,10 @@ pnpm dev
 
 Then open `http://localhost:3000`. For a managed database, set `DATABASE_URL` through the platform environment and use `pnpm db:push` after reviewing the checked-in migrations. For a production bundle, run `pnpm build` followed by `pnpm start`; the server honors `PORT` and exposes `/api/health`.
 
+### Windows installation note
+
+The repository was adjusted after a Windows setup log showed that `pnpm` was unavailable and npm rejected the old `@builder.io/vite-plugin-jsx-loc` peer range against Vite 7. The optional debug plugin has been removed, unused legacy dependency `add` has been removed, and `cross-env` now makes the `dev` and `start` scripts work in PowerShell. Windows users can run `corepack enable`, `corepack prepare pnpm@10.18.0 --activate`, then `pnpm install`; standard `npm install` also succeeds from the cleaned manifest.
+
 ## How to demonstrate the complete pitch journey
 
 1. Open the landing page and choose **Open demo** as Supplier.
