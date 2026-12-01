@@ -1,0 +1,8 @@
+ALTER TABLE `batch_evidence` ADD CONSTRAINT `batch_evidence_batchId_batches_id_fk` FOREIGN KEY (`batchId`) REFERENCES `batches`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `batch_verification` ADD CONSTRAINT `batch_verification_batchId_batches_id_fk` FOREIGN KEY (`batchId`) REFERENCES `batches`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `batch_verification` ADD CONSTRAINT `batch_verification_reviewedBy_users_id_fk` FOREIGN KEY (`reviewedBy`) REFERENCES `users`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `batches` ADD CONSTRAINT `batches_supplierId_supplier_profiles_id_fk` FOREIGN KEY (`supplierId`) REFERENCES `supplier_profiles`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `buyer_enquiries` ADD CONSTRAINT `buyer_enquiries_batchId_batches_id_fk` FOREIGN KEY (`batchId`) REFERENCES `batches`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `supplier_documents` ADD CONSTRAINT `supplier_documents_supplierId_supplier_profiles_id_fk` FOREIGN KEY (`supplierId`) REFERENCES `supplier_profiles`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `supplier_profiles` ADD CONSTRAINT `supplier_profiles_userId_users_id_fk` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `sync_logs` ADD CONSTRAINT `sync_logs_userId_users_id_fk` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE no action ON UPDATE no action;

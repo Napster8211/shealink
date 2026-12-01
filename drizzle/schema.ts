@@ -1,28 +1,21 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, decimal, index } from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
-  name: text("name"),
-  email: varchar("email", { length: 320 }),
-  loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-  lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
+  name: text("name"), email: varchar("email", { length: 320 }), phone: varchar("phone", { length: 32 }),
+  loginMethod: varchar("loginMethod", { length: 64 }), role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  preferredLanguage: varchar("preferredLanguage", { length: 32 }).default("English"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(), updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(), lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
 });
+export const supplierProfiles = mysqlTable("supplier_profiles", { id: int("id").autoincrement().primaryKey(), userId: int("userId").notNull().references(() => users.id), businessName: varchar("businessName", { length: 180 }).notNull(), supplierType: varchar("supplierType", { length: 80 }), region: varchar("region", { length: 80 }), district: varchar("district", { length: 80 }), community: varchar("community", { length: 100 }), publicContactPreferences: text("publicContactPreferences"), createdAt: timestamp("createdAt").defaultNow().notNull() }, t => ({ userIdx: index("supplier_user_idx").on(t.userId) }));
+export const supplierDocuments = mysqlTable("supplier_documents", { id: int("id").autoincrement().primaryKey(), supplierId: int("supplierId").notNull().references(() => supplierProfiles.id), documentType: varchar("documentType", { length: 80 }), storagePath: varchar("storagePath", { length: 255 }).notNull(), visibility: mysqlEnum("visibility", ["private"]).default("private").notNull(), createdAt: timestamp("createdAt").defaultNow().notNull() });
+export const batches = mysqlTable("batches", { id: int("id").autoincrement().primaryKey(), batchReference: varchar("batchReference", { length: 40 }).notNull().unique(), supplierId: int("supplierId").notNull().references(() => supplierProfiles.id), productName: varchar("productName", { length: 180 }).notNull(), productType: varchar("productType", { length: 80 }), description: text("description"), originRegion: varchar("originRegion", { length: 80 }), originDistrict: varchar("originDistrict", { length: 80 }), originCommunity: varchar("originCommunity", { length: 100 }), productionDate: varchar("productionDate", { length: 20 }), processingDate: varchar("processingDate", { length: 20 }), processingMethod: varchar("processingMethod", { length: 120 }), quantity: decimal("quantity", { precision: 12, scale: 2 }), unit: varchar("unit", { length: 20 }), price: decimal("price", { precision: 12, scale: 2 }), currency: varchar("currency", { length: 8 }), availability: varchar("availability", { length: 40 }), publicationStatus: mysqlEnum("publicationStatus", ["Draft", "Pending Sync", "Published", "Available", "Sold Out", "Archived"]).default("Draft").notNull(), createdAt: timestamp("createdAt").defaultNow().notNull(), updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull() }, t => ({ supplierIdx: index("batch_supplier_idx").on(t.supplierId), statusIdx: index("batch_status_idx").on(t.publicationStatus) }));
+export const batchEvidence = mysqlTable("batch_evidence", { id: int("id").autoincrement().primaryKey(), batchId: int("batchId").notNull().references(() => batches.id), stage: mysqlEnum("stage", ["processing", "finished_product", "packaging"]).notNull(), mediaType: mysqlEnum("mediaType", ["photo", "video"]).notNull(), storagePath: varchar("storagePath", { length: 255 }).notNull(), originalFilename: varchar("originalFilename", { length: 255 }), uploadStatus: mysqlEnum("uploadStatus", ["queued", "uploading", "uploaded", "failed"]).default("queued").notNull(), createdAt: timestamp("createdAt").defaultNow().notNull() });
+export const batchVerification = mysqlTable("batch_verification", { id: int("id").autoincrement().primaryKey(), batchId: int("batchId").notNull().references(() => batches.id), verificationStatus: mysqlEnum("verificationStatus", ["Self-reported", "Evidence attached", "Reviewed", "Externally verified"]).default("Self-reported").notNull(), reviewedBy: int("reviewedBy").references(() => users.id), claimReviewed: varchar("claimReviewed", { length: 255 }), reviewNotes: text("reviewNotes"), reviewedAt: timestamp("reviewedAt") });
+export const buyerEnquiries = mysqlTable("buyer_enquiries", { id: int("id").autoincrement().primaryKey(), batchId: int("batchId").notNull().references(() => batches.id), buyerName: varchar("buyerName", { length: 140 }).notNull(), company: varchar("company", { length: 160 }), email: varchar("email", { length: 320 }), phone: varchar("phone", { length: 32 }), quantityRequested: decimal("quantityRequested", { precision: 12, scale: 2 }), message: text("message"), status: mysqlEnum("status", ["New", "In progress", "Replied", "Closed"]).default("New").notNull(), createdAt: timestamp("createdAt").defaultNow().notNull() });
+export const syncLogs = mysqlTable("sync_logs", { id: int("id").autoincrement().primaryKey(), userId: int("userId").references(() => users.id), localRecordId: varchar("localRecordId", { length: 80 }).notNull(), recordType: varchar("recordType", { length: 50 }).notNull(), syncStatus: mysqlEnum("syncStatus", ["Pending Sync", "Syncing", "Synced", "Sync Failed"]).notNull(), errorMessage: text("errorMessage"), lastAttemptAt: timestamp("lastAttemptAt").defaultNow().notNull() });
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
-
-// TODO: Add your tables here
+export type Batch = typeof batches.$inferSelect;
