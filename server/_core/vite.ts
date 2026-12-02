@@ -59,7 +59,24 @@ export function serveStatic(app: Express) {
     );
   }
 
-  app.use(express.static(distPath));
+  app.use(express.static(distPath, {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith("index.html") || filePath.endsWith("sw.js")) res.setHeader("Cache-Control", "no-store");
+    },
+  }));
+  // A browser can retain an older HTML document whose hashed entry asset was
+  // removed by the next deployment. Serve the current entry asset with its
+  // correct MIME type instead of letting the SPA fallback return index.html.
+  app.use("/assets", (req, res, next) => {
+    if (req.method !== "GET") return next();
+    const requested = path.basename(req.path);
+    const match = requested.match(/^index-[^/]+\.(js|css)$/);
+    if (!match) return next();
+    const extension = `.${match[1]}`;
+    const current = fs.readdirSync(path.join(distPath, "assets")).find(file => file.startsWith("index-") && file.endsWith(extension));
+    if (!current) return next();
+    res.type(match[1] === "js" ? "application/javascript" : "text/css").sendFile(path.join(distPath, "assets", current));
+  });
 
   // the app's not-found page keeps a real 404 status for crawlers
   app.get("/404", (_req, res) => {

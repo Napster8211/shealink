@@ -1,4 +1,4 @@
-const CACHE = "shealink-shell-v2";
+const CACHE = "shealink-shell-v3";
 const SHELL = ["/", "/manifest.webmanifest", "/manus-routes.json"];
 
 self.addEventListener("install", event => {
@@ -28,19 +28,20 @@ self.addEventListener("fetch", event => {
     return;
   }
 
+  const isDocument = event.request.mode === "navigate";
+  const isAsset = url.pathname.startsWith("/assets/") || url.pathname === "/sw.js";
+  if (isDocument || isAsset) {
+    event.respondWith(
+      fetch(event.request)
+        .then(response => response)
+        .catch(() => caches.match(event.request).then(cached => cached || caches.match("/")))
+    );
+    return;
+  }
   event.respondWith(
-    caches.match(event.request).then(
-      cached =>
-        cached ||
-        fetch(event.request)
-          .then(response => {
-            if (response.ok && response.type === "basic") {
-              const copy = response.clone();
-              caches.open(CACHE).then(cache => cache.put(event.request, copy));
-            }
-            return response;
-          })
-          .catch(() => caches.match("/"))
-    )
+    caches.match(event.request).then(cached => cached || fetch(event.request).then(response => {
+      if (response.ok && response.type === "basic") caches.open(CACHE).then(cache => cache.put(event.request, response.clone()));
+      return response;
+    }).catch(() => caches.match("/")))
   );
 });
