@@ -9,7 +9,22 @@ import { startLogin } from "./const";
 import "./index.css";
 
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => undefined));
+  window.addEventListener("load", () => {
+    if (import.meta.env.PROD) {
+      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    } else {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then(regs => Promise.all(regs.map(reg => reg.unregister())))
+        .catch(() => undefined);
+      if ("caches" in window) {
+        caches
+          .keys()
+          .then(keys => Promise.all(keys.map(k => caches.delete(k))))
+          .catch(() => undefined);
+      }
+    }
+  });
 }
 
 const queryClient = new QueryClient();

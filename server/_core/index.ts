@@ -7,6 +7,12 @@ import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import { sdk } from "./sdk";
+import { getDb } from "../db";
+import { and, eq } from "drizzle-orm";
+import { batchEvidence, organisationMembers, processingEventEvidence, processingEvents } from "../../drizzle/schema";
+import { storagePutPrivate } from "../storage";
+import { assertPermission, assertSafeMedia } from "../authorization";
 
 async function startServer() {
   const app = express();
@@ -17,6 +23,31 @@ async function startServer() {
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
   app.get("/api/platform/config.js", (_req, res) => {
     res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
+  });
+  app.post("/api/evidence/upload", async (req, res) => {
+    try {
+      const user = await sdk.authenticateRequest(req);
+      const { organisationId, batchId, processingEventId, stage, mimeType, filename, dataBase64 } = req.body ?? {};
+      if (!Number.isInteger(organisationId) || !stage || !mimeType || typeof dataBase64 !== "string") return res.status(400).json({ error: "organisationId, stage, mimeType and dataBase64 are required" });
+      const data = Buffer.from(dataBase64, "base64");
+      assertSafeMedia(mimeType, data.byteLength);
+      const db = await getDb();
+      if (!db) return res.status(503).json({ error: "Database is not available" });
+      const [member] = await db.select().from(organisationMembers).where(and(eq(organisationMembers.organisationId, organisationId), eq(organisationMembers.userId, user.id))).limit(1);
+      assertPermission(member, "evidence.write");
+      const storage = await storagePutPrivate(`evidence/${organisationId}/${filename || "upload"}`, data, mimeType);
+      if (processingEventId) {
+        const [event] = await db.select().from(processingEvents).where(and(eq(processingEvents.id, processingEventId), eq(processingEvents.organisationId, organisationId))).limit(1);
+        if (!event) return res.status(404).json({ error: "Processing event not found" });
+        await db.insert(processingEventEvidence).values({ processingEventId, stage, storagePath: storage.key, mimeType, byteSize: data.byteLength, uploadStatus: "uploaded" });
+      } else if (batchId) {
+        await db.insert(batchEvidence).values({ batchId, stage, mediaType: mimeType.startsWith("video/") ? "video" : "photo", storagePath: storage.key, originalFilename: filename, mimeType, byteSize: data.byteLength, uploadStatus: "uploaded" });
+      } else return res.status(400).json({ error: "batchId or processingEventId is required" });
+      return res.status(201).json({ uploaded: true, private: true, key: storage.key });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Evidence upload failed";
+      return res.status(message.includes("permission") ? 403 : 400).json({ error: message });
+    }
   });
   registerOAuthRoutes(app);
   // tRPC API
