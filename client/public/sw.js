@@ -40,7 +40,10 @@ self.addEventListener("fetch", event => {
   }
   event.respondWith(
     caches.match(event.request).then(cached => cached || fetch(event.request).then(response => {
-      if (response.ok && response.type === "basic") caches.open(CACHE).then(cache => cache.put(event.request, response.clone()));
+      if (response.ok && response.type === "basic") {
+        const copy = response.clone();
+        caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => undefined);
+      }
       return response;
     }).catch(() => caches.match("/")))
   );
