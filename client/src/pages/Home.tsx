@@ -1,5 +1,6 @@
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import LiveWorkspace from "./LiveWorkspace";
+import { startLogin } from "../const";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import { enqueueOfflineRecord, queueOfflineMedia } from "@/lib/offlineQueue";
@@ -270,12 +271,17 @@ function Landing({
         <div className="landing-links">
           <a href="#how">How it works</a>
           <a href="#buyers">For buyers</a>
+          <a href="#products">Products</a>
+          <a href="#plans">Plans</a>
           <a href="#trust">Trust framework</a>
         </div>
         <div className="landing-nav-actions">
           <LanguageSwitch lang={lang} setLang={setLang} />
+          <button className="text-button" onClick={() => startLogin()}>
+            Sign in
+          </button>
           <button className="button button-dark" onClick={() => onEnter("supplier")}>
-            <LogIn size={16} /> {t.openDemo}
+            <LogIn size={16} /> Create account
           </button>
         </div>
       </nav>
@@ -386,6 +392,25 @@ function Landing({
           </div>
         </div>
       </section>
+      <section className="landing-section product-showcase" id="products">
+        <div className="section-intro">
+          <div className="eyebrow">Buyer-ready catalogue</div>
+          <h2>Products with a <em>story.</em></h2>
+          <p>Browse shea kernels, butter and finished goods with a passport reference, evidence trail and direct enquiry path.</p>
+        </div>
+        <div className="landing-products">
+          {DEMO_BATCHES.slice(0, 3).map(batch => <article className="landing-product-card" key={batch.id}>
+            <img src={batch.image} alt={batch.name} />
+            <div><span className="eyebrow">{batch.type} · {batch.region}</span><h3>{batch.name}</h3><p>{batch.supplier} · {batch.quantity.toLocaleString()} {batch.unit} available</p><button className="text-button" onClick={() => onEnter("buyer")}>Open marketplace <ArrowRight size={14} /></button></div>
+          </article>)}
+        </div>
+      </section>
+      <section className="pricing-section" id="plans">
+        <div className="eyebrow">Simple business model</div>
+        <h2>One plan for every shea organization.</h2>
+        <p>Start with one flat subscription. Collectors, warehouse, processing, product passports, inventory and POS live in one organization workspace.</p>
+        <div className="pricing-card"><div><span className="eyebrow">SheaLink Organization</span><strong>GHS 250 <small>/ month</small></strong><span>Single flat prototype plan · Paystack test mode</span></div><button className="button button-primary" onClick={() => window.location.href = "/signup"}>Choose plan <ArrowRight size={16} /></button></div>
+      </section>
       <section className="trust-callout" id="trust">
         <div className="trust-icon">
           <ShieldCheck size={26} />
@@ -417,6 +442,41 @@ function Landing({
       </footer>
     </div>
   );
+}
+
+function SignupPage() {
+  const [, navigate] = useLocation();
+  const [form, setForm] = useState({ name: "", email: "", phone: "", organization: "", region: "Northern Ghana" });
+  const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [message, setMessage] = useState("");
+  const update = (key: keyof typeof form, value: string) => setForm(prev => ({ ...prev, [key]: value }));
+  useEffect(() => {
+    const reference = new URLSearchParams(window.location.search).get("reference");
+    if (!reference) return;
+    setState("loading");
+    fetch(`/api/paystack/verify/${encodeURIComponent(reference)}`)
+      .then(async response => {
+        const result = await response.json() as { status?: boolean; message?: string; data?: { status?: string } };
+        if (!response.ok || !result.status || result.data?.status !== "success") throw new Error(result.message || "Paystack payment was not successful.");
+        setState("ready");
+        setMessage(`Payment verified successfully for reference ${reference}. Your organization onboarding can continue.`);
+      })
+      .catch(error => {
+        setState("error");
+        setMessage(error instanceof Error ? error.message : "Unable to verify the Paystack payment.");
+      });
+  }, []);
+  const beginPayment = async () => {
+    setState("loading"); setMessage("");
+    try {
+      const response = await fetch("/api/paystack/initialize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, plan: "organization-flat", amountGhs: 250 }) });
+      const result = await response.json() as { checkoutUrl?: string; demo?: boolean; message?: string };
+      if (!response.ok) throw new Error(result.message || "Unable to initialize payment");
+      if (result.checkoutUrl) window.location.href = result.checkoutUrl;
+      else { setState("ready"); setMessage(result.message || "Paystack test checkout is ready."); }
+    } catch (error) { setState("error"); setMessage(error instanceof Error ? error.message : "Payment initialization failed"); }
+  };
+  return <div className="auth-page"><div className="auth-card"><button className="back-button" onClick={() => navigate("/")}>← Back to SheaLink</button><div className="eyebrow">Organization onboarding</div><h1>Start your SheaLink workspace.</h1><p>Register your organization, choose the single flat plan and continue to Paystack test checkout.</p><div className="plan-summary"><strong>SheaLink Organization · GHS 250/month</strong><span>Collectors · traceability · passports · inventory · POS</span></div><div className="auth-form"><label><span>Your full name</span><input value={form.name} onChange={e => update("name", e.target.value)} placeholder="Asana Alhassan" /></label><label><span>Work email</span><input type="email" value={form.email} onChange={e => update("email", e.target.value)} placeholder="you@company.com" /></label><label><span>Phone number</span><input value={form.phone} onChange={e => update("phone", e.target.value)} placeholder="+233 ..." /></label><label><span>Organization name</span><input value={form.organization} onChange={e => update("organization", e.target.value)} placeholder="Northern Shea Processors" /></label><label><span>Region</span><input value={form.region} onChange={e => update("region", e.target.value)} /></label><button className="button button-primary" disabled={!form.name || !form.email || !form.organization || state === "loading"} onClick={beginPayment}>{state === "loading" ? "Opening Paystack…" : "Continue to Paystack test payment"} <ArrowRight size={16} /></button></div>{message && <div className={`notice ${state === "error" ? "notice-error" : ""}`}><div><strong>{state === "ready" ? "Test mode ready" : "Payment status"}</strong><span>{message}</span></div></div>}<p className="auth-foot">Already have an account? <button className="text-button" onClick={() => startLogin()}>Sign in securely</button></p></div></div>;
 }
 
 function Dashboard({
@@ -2286,6 +2346,10 @@ export default function Home() {
   const selected = passportId ? batches.find(b => b.id === passportId) || DEMO_BATCHES[0] : null;
   const page = location.split("/")[2] || "dashboard";
   const newEnquiriesCount = enquiries.filter(e => e.status === "New").length;
+
+  if (location === "/signup") {
+    return <SignupPage />;
+  }
 
   if (selected) {
     return (

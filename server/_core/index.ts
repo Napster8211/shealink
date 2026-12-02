@@ -21,6 +21,24 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  app.post("/api/paystack/initialize", async (req, res) => {
+    const { name, email, phone, organization, region, amountGhs = 250 } = req.body ?? {};
+    if (typeof name !== "string" || typeof email !== "string" || typeof organization !== "string" || !email.includes("@")) return res.status(400).json({ message: "Name, valid email and organization are required." });
+    const secret = process.env.PAYSTACK_SECRET_KEY;
+    if (!secret) return res.json({ demo: true, message: "Paystack test mode is ready in the UI. Add PAYSTACK_SECRET_KEY in Render to open the hosted test checkout." });
+    const reference = `SHEALINK-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+    const response = await fetch("https://api.paystack.co/transaction/initialize", { method: "POST", headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, body: JSON.stringify({ email, amount: Math.round(Number(amountGhs) * 100), currency: "GHS", reference, callback_url: `${req.protocol}://${req.get("host")}/signup?payment=complete&reference=${reference}`, metadata: { name, phone, organization, region, plan: "organization-flat" } }) });
+    const result = await response.json() as { status?: boolean; message?: string; data?: { authorization_url?: string; reference?: string } };
+    if (!response.ok || !result.status) return res.status(502).json({ message: result.message || "Paystack initialization failed." });
+    return res.json({ checkoutUrl: result.data?.authorization_url, reference: result.data?.reference || reference });
+  });
+  app.get("/api/paystack/verify/:reference", async (req, res) => {
+    const secret = process.env.PAYSTACK_SECRET_KEY;
+    if (!secret) return res.status(503).json({ message: "PAYSTACK_SECRET_KEY is not configured." });
+    const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(req.params.reference)}`, { headers: { Authorization: `Bearer ${secret}` } });
+    const result = await response.json();
+    return res.status(response.ok ? 200 : 502).json(result);
+  });
   app.get("/api/platform/config.js", (_req, res) => {
     res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
   });
