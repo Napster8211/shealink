@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildTraceGraph, reconcileQuantities, validateContribution } from "./services/traceability";
+import { buildTraceGraph, buildTraceabilityCode, reconcileQuantities, validateContribution } from "./services/traceability";
 import { applyStockDeduction, calculateSale } from "./services/pos";
 
 describe("complete genealogy invariants", () => {
+  it("builds the collector-to-final-product passport code", () => {
+    expect(buildTraceabilityCode({ collectorCode: "AS1", batchReference: "1005", processReference: "15", productCode: "01" })).toBe("AS1-1005-15-01");
+  });
   it("traces three collector contributions through merged batches into a finished lot", () => {
     const result = buildTraceGraph({
       contributions: [

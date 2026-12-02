@@ -4,6 +4,16 @@ export type LotOutput = { lotId: string; quantity: number };
 
 export type TraceGraph = { contributions: Contribution[]; inputs: BatchInput[]; outputs: LotOutput[] };
 
+export function buildTraceabilityCode(parts: {
+  collectorCode: string;
+  batchReference: string;
+  processReference: string;
+  productCode: string;
+}) {
+  const clean = (value: string) => value.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return [parts.collectorCode, parts.batchReference, parts.processReference, parts.productCode].map(clean).filter(Boolean).join("-");
+}
+
 export function reconcileQuantities(inputQuantity: number, outputQuantity: number, tolerance = 0.001) {
   const difference = Number((inputQuantity - outputQuantity).toFixed(3));
   return { difference, status: Math.abs(difference) <= tolerance ? "matched" as const : "difference_flagged" as const };
